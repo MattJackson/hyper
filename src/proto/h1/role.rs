@@ -1239,7 +1239,30 @@ impl Http1Transaction for Client {
         extend(dst, msg.head.subject.0.as_str().as_bytes());
         extend(dst, b" ");
         //TODO: add API to http::Uri to encode without std::fmt
+        let target_at = dst.len();
         let _ = write!(FastWrite(dst), "{} ", msg.head.subject.1);
+        // Sealed places in the target: the filler is taken out again and its place marked. The spans
+        // are offsets into the target as supplied, ascending.
+        if msg.marks.on {
+            if let Some(sealed) = msg
+                .head
+                .extensions
+                .get::<crate::serialization::SealedTarget>()
+            {
+                let mut removed = 0usize;
+                for span in &sealed.0 {
+                    let (offset, len) = (span.offset as usize, span.len as usize);
+                    let at = target_at + offset - removed;
+                    // A span outside the written target is the caller's error: nothing is sealed there.
+                    if offset < removed || at + len + 1 > dst.len() {
+                        return Err(crate::Error::new_user_unsupported_request_method());
+                    }
+                    dst.drain(at..at + len);
+                    msg.marks.push(at, len);
+                    removed += len;
+                }
+            }
+        }
 
         match msg.head.version {
             Version::HTTP_10 => extend(dst, b"HTTP/1.0"),
@@ -1260,6 +1283,8 @@ impl Http1Transaction for Client {
                 dst,
                 msg.title_case_headers,
             );
+        } else if msg.marks.on {
+            write_headers_sealing(&msg.head.headers, dst, msg.marks, msg.title_case_headers);
         } else if msg.title_case_headers {
             write_headers_title_case(&msg.head.headers, dst);
         } else {
@@ -1642,6 +1667,31 @@ pub(crate) fn write_headers(headers: &HeaderMap, dst: &mut Vec<u8>) {
         extend(dst, name.as_str().as_bytes());
         extend(dst, b": ");
         extend(dst, value.as_bytes());
+        extend(dst, b"\r\n");
+    }
+}
+
+/// As `write_headers`, for a connection with a label sink: a value marked sensitive is a sealed value.
+/// Its name and separator are written, its bytes are not, and its place is marked.
+#[cfg(feature = "client")]
+fn write_headers_sealing(
+    headers: &HeaderMap,
+    dst: &mut Vec<u8>,
+    marks: &mut crate::serialization::Marks,
+    title_case_headers: bool,
+) {
+    for (name, value) in headers {
+        if title_case_headers {
+            title_case(dst, name.as_str().as_bytes());
+        } else {
+            extend(dst, name.as_str().as_bytes());
+        }
+        extend(dst, b": ");
+        if value.is_sensitive() {
+            marks.push(dst.len(), value.len());
+        } else {
+            extend(dst, value.as_bytes());
+        }
         extend(dst, b"\r\n");
     }
 }
@@ -2898,6 +2948,7 @@ mod tests {
                 title_case_headers: true,
                 #[cfg(feature = "server")]
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -2932,6 +2983,7 @@ mod tests {
                 title_case_headers: false,
                 #[cfg(feature = "server")]
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -2969,6 +3021,7 @@ mod tests {
                 title_case_headers: true,
                 #[cfg(feature = "server")]
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -2995,6 +3048,7 @@ mod tests {
                 req_method: &mut Some(Method::CONNECT),
                 title_case_headers: false,
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -3026,6 +3080,7 @@ mod tests {
                 req_method: &mut None,
                 title_case_headers: true,
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -3062,6 +3117,7 @@ mod tests {
                 req_method: &mut None,
                 title_case_headers: false,
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -3098,6 +3154,7 @@ mod tests {
                 req_method: &mut None,
                 title_case_headers: true,
                 date_header: true,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )
@@ -3135,6 +3192,7 @@ mod tests {
                 req_method: &mut None,
                 title_case_headers: true,
                 date_header: false,
+                marks: &mut crate::serialization::Marks::default(),
             },
             &mut vec,
         )

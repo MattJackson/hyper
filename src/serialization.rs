@@ -7,6 +7,10 @@
 //!
 //! Both roles label: a server its responses, a client its requests.
 
+// The crate-internal recorders are used only by the HTTP/1 connection code, and the sealed marks
+// only by a client: a build without them (the feature-powerset check) leaves some unused.
+#![cfg_attr(not(all(feature = "http1", feature = "client")), allow(dead_code))]
+
 use std::fmt;
 
 /// How the encoder finished a message.

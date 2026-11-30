@@ -813,14 +813,14 @@ where
 
         let state = match &mut self.state.writing {
             Writing::Body(encoder) => {
-                let encoded = encoder.encode(chunk);
+                let buf = encoder.encode(chunk);
                 // A length-stated body is complete at its last byte: that write ends the message.
-                let mut plan = encoded.serialization();
+                let mut plan = buf.serialization();
                 if encoder.is_eof() {
                     plan.end = Some(crate::serialization::End::Flush);
                 }
                 self.serialization.state(&plan);
-                self.io.buffer(encoded);
+                self.io.buffer(buf);
 
                 if !encoder.is_eof() {
                     return;
@@ -871,22 +871,21 @@ where
         // empty chunks should be discarded at Dispatcher level
         debug_assert!(chunk.remaining() != 0);
 
-        let state =
-            match &mut self.state.writing {
-                Writing::Body(encoder) => {
-                    let plan = encoder.serialization_and_end(chunk.remaining());
-                    self.serialization.state(&plan);
-                    match encoder.encode_and_end(chunk, self.io.write_buf()) {
-                        Ok(true) => Writing::KeepAlive,
-                        Ok(false) => Writing::Closed,
-                        Err(not_eof) => {
-                            self.state.writing = Writing::Closed;
-                            return Err(crate::Error::new_body_write_aborted().with(not_eof));
-                        }
+        let state = match &mut self.state.writing {
+            Writing::Body(encoder) => {
+                let plan = encoder.serialization_and_end(chunk.remaining());
+                self.serialization.state(&plan);
+                match encoder.encode_and_end(chunk, self.io.write_buf()) {
+                    Ok(true) => Writing::KeepAlive,
+                    Ok(false) => Writing::Closed,
+                    Err(not_eof) => {
+                        self.state.writing = Writing::Closed;
+                        return Err(crate::Error::new_body_write_aborted().with(not_eof));
                     }
                 }
-                _ => unreachable!("write_body invalid state: {:?}", self.state.writing),
-            };
+            }
+            _ => unreachable!("write_body invalid state: {:?}", self.state.writing),
+        };
 
         self.state.writing = state;
         Ok(())

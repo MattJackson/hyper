@@ -1579,7 +1579,7 @@ impl Client {
         }
         buf[..unfolded.len()].copy_from_slice(&unfolded);
         idx.value.1 = idx.value.0 + unfolded.len();
-        zeroize::Zeroize::zeroize(&mut unfolded[..]);
+        zeroize::Zeroize::zeroize(&mut *unfolded);
     }
 }
 

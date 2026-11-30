@@ -903,7 +903,7 @@ where
         match encoder.end() {
             Ok(end) => {
                 let mut plan = crate::serialization::Plan::new();
-                if let Some(ref end) = end {
+                if let Some(end) = &end {
                     plan.append(&end.serialization());
                 }
                 plan.end = Some(if encoder.is_close_delimited() {
@@ -1042,7 +1042,7 @@ impl<I, B: Buf, T> fmt::Debug for Conn<I, B, T> {
         f.debug_struct("Conn")
             .field("state", &self.state)
             .field("io", &self.io)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 

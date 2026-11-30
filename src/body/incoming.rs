@@ -83,7 +83,13 @@ impl Incoming {
     pub fn manual_flow_control(&mut self) {
         match &mut self.kind {
             #[cfg(all(feature = "http2", any(feature = "client", feature = "server")))]
-            Kind::H2 { manual, .. } => *manual = true,
+            Kind::H2 {
+                manual,
+                content_length: _,
+                data_done: _,
+                ping: _,
+                recv: _,
+            } => *manual = true,
             _ => {}
         }
     }
@@ -95,7 +101,13 @@ impl Incoming {
         let _ = len;
         match &mut self.kind {
             #[cfg(all(feature = "http2", any(feature = "client", feature = "server")))]
-            Kind::H2 { recv, .. } => {
+            Kind::H2 {
+                recv,
+                content_length: _,
+                data_done: _,
+                ping: _,
+                manual: _,
+            } => {
                 let _ = recv.flow_control().release_capacity(len);
             }
             _ => {}
@@ -108,7 +120,13 @@ impl Incoming {
     pub fn wire_stream(&self) -> Option<u32> {
         match &self.kind {
             #[cfg(all(feature = "http2", any(feature = "client", feature = "server")))]
-            Kind::H2 { recv, .. } => Some(recv.stream_id().as_u32()),
+            Kind::H2 {
+                recv,
+                content_length: _,
+                data_done: _,
+                ping: _,
+                manual: _,
+            } => Some(recv.stream_id().as_u32()),
             _ => None,
         }
     }

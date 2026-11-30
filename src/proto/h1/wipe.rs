@@ -43,7 +43,7 @@ pub(crate) fn hold(taken: &mut BytesMut) -> Bytes {
     if taken.is_empty() {
         return Bytes::new();
     }
-    let held = Bytes::from_owner(Wiped(Box::from(&taken[..])));
+    let held = Bytes::from_owner(Wiped(Box::from(&**taken)));
     taken[..].zeroize();
     held
 }

@@ -234,7 +234,10 @@ impl Encoder {
                 plan.end = Some(End::Flush);
             }
             Kind::Length(remaining) => {
-                plan.payload((len as u64).min(remaining) as usize);
+                // What is written: the chunk, or the rest of the stated length when that is less.
+                plan.payload(
+                    usize::try_from(remaining).map_or(len, |remaining| len.min(remaining)),
+                );
                 if len as u64 >= remaining {
                     plan.end = Some(End::Flush);
                 }

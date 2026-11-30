@@ -11,6 +11,8 @@ use std::fmt;
 
 /// How the encoder finished a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// Matched by the embedder that records the output, so every end is spelled out.
+#[allow(clippy::exhaustive_enums)]
 pub enum End {
     /// The last unit is encoded: the message is complete once flushed.
     Flush,
@@ -55,10 +57,14 @@ pub trait Labels: Send + Sync + fmt::Debug {
 /// sink is a sealed value too: its bytes are a filler of the value's length, never written. Header slots
 /// are numbered in encoding order, continuing after the target's.
 #[derive(Clone, Debug, Default)]
+// Built by the embedder from the spans it sealed.
+#[allow(clippy::exhaustive_structs)]
 pub struct SealedTarget(pub Vec<SealedSpan>);
 
 /// One sealed place in a request target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// Built by the embedder from the spans it sealed.
+#[allow(clippy::exhaustive_structs)]
 pub struct SealedSpan {
     /// Offset of the filler in the supplied path-and-query.
     pub offset: u32,
@@ -93,6 +99,8 @@ impl Marks {
         }
     }
     /// A sealed value of `len` bytes belongs at `at`.
+    // A sealed value is one header value or request target, far below 4 GiB.
+    #[allow(clippy::cast_possible_truncation)]
     pub(crate) fn push(&mut self, at: usize, len: usize) {
         if len == 0 {
             return;

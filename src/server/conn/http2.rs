@@ -106,6 +106,18 @@ where
 // ===== impl Builder =====
 
 impl<E> Builder<E> {
+    /// Reports every byte this connection encodes to `labels`, under the
+    /// HTTP/2 stream identifier of the frame it belongs to.
+    ///
+    /// See the [`serialization`](crate::serialization) module.
+    pub fn labels(
+        &mut self,
+        labels: std::sync::Arc<dyn crate::serialization::Labels>,
+    ) -> &mut Self {
+        self.h2_builder.labels = Some(labels);
+        self
+    }
+
     /// Create a new connection builder.
     ///
     /// This starts with the default options, and an executor which is a type

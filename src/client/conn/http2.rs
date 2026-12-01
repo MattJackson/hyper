@@ -374,6 +374,25 @@ where
         self
     }
 
+    /// Reports every byte this connection encodes to `labels`, under the
+    /// HTTP/2 stream identifier of the frame it belongs to.
+    ///
+    /// [`Labels::request`] tells which stream each submitted request was
+    /// given. With a sink set, a request header value marked sensitive, and
+    /// each range listed in a [`SealedTarget`] request extension, is a sealed
+    /// value whose bytes are not written. See the
+    /// [`serialization`](crate::serialization) module.
+    ///
+    /// [`Labels::request`]: crate::serialization::Labels::request
+    /// [`SealedTarget`]: crate::serialization::SealedTarget
+    pub fn labels(
+        &mut self,
+        labels: std::sync::Arc<dyn crate::serialization::Labels>,
+    ) -> &mut Self {
+        self.h2_builder.labels = Some(labels);
+        self
+    }
+
     /// Sets whether to use an adaptive flow control.
     ///
     /// Enabling this will override the limits set in
